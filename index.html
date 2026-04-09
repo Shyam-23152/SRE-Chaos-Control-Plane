@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>SRE Chaos Dashboard</title>
+    <!-- Modern Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0f172a;
+            --surface: rgba(30, 41, 59, 0.7);
+            --border: rgba(255, 255, 255, 0.1);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent-run: #10b981;
+            --accent-run-hover: #059669;
+            --accent-stop: #ef4444;
+            --accent-stop-hover: #dc2626;
+            --accent-glow: 0 0 15px rgba(16, 185, 129, 0.4);
+            --stop-glow: 0 0 15px rgba(239, 68, 68, 0.4);
+        }
+        
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        
+        body { 
+            font-family: 'Inter', sans-serif; 
+            background: radial-gradient(circle at 15% 50%, #1e1b4b, var(--bg));
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container { 
+            background: var(--surface);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            padding: 40px; 
+            border-radius: 20px; 
+            border: 1px solid var(--border);
+            box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5); 
+            width: 100%;
+            max-width: 500px; 
+        }
+
+        h2 { 
+            font-weight: 800;
+            font-size: 24px;
+            margin-bottom: 30px;
+            text-align: center; 
+            letter-spacing: -0.5px;
+            background: linear-gradient(135deg, #38bdf8, #818cf8);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .control-group { margin-bottom: 25px; }
+        
+        label { 
+            display: block; 
+            margin-bottom: 8px; 
+            font-size: 14px;
+            font-weight: 600; 
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        select, input[type="range"] { 
+            width: 100%; 
+        }
+        
+        select {
+            background: rgba(15, 23, 42, 0.8);
+            color: var(--text-main);
+            padding: 12px 16px; 
+            border-radius: 8px; 
+            border: 1px solid var(--border); 
+            font-size: 15px;
+            outline: none;
+            transition: all 0.2s;
+            appearance: none;
+        }
+
+        select:focus {
+            border-color: #38bdf8;
+            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
+        }
+
+        /* Range Slider Styling */
+        input[type="range"] {
+            -webkit-appearance: none;
+            height: 6px;
+            background: #334155;
+            border-radius: 5px;
+            outline: none;
+            margin-top: 10px;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+
+        .value-display {
+            float: right;
+            color: #38bdf8;
+            font-weight: 600;
+        }
+
+        .btn-container { 
+            display: flex; 
+            gap: 15px; 
+            margin-top: 35px;
+        }
+
+        button { 
+            flex: 1; 
+            padding: 14px; 
+            border: none; 
+            border-radius: 8px; 
+            cursor: pointer; 
+            font-weight: 600; 
+            font-size: 14px; 
+            letter-spacing: 0.5px;
+            transition: all 0.2s ease;
+            text-transform: uppercase;
+        }
+
+        .btn-run { 
+            background-color: var(--accent-run); 
+            color: #fff; 
+            box-shadow: var(--accent-glow);
+        }
+
+        .btn-run:hover { 
+            background-color: var(--accent-run-hover); 
+            transform: translateY(-2px);
+            box-shadow: 0 0 20px rgba(16, 185, 129, 0.6);
+        }
+
+        .btn-stop { 
+            background-color: var(--accent-stop); 
+            color: #fff; 
+            box-shadow: var(--stop-glow);
+        }
+
+        .btn-stop:hover { 
+            background-color: var(--accent-stop-hover); 
+            transform: translateY(-2px);
+            box-shadow: 0 0 20px rgba(239, 68, 68, 0.6);
+        }
+
+        button:active {
+            transform: translateY(1px);
+        }
+
+        #status-box { 
+            margin-top: 25px; 
+            padding: 16px; 
+            border-radius: 8px; 
+            background: rgba(15, 23, 42, 0.6); 
+            border: 1px solid var(--border);
+            display: none; 
+            font-size: 14px;
+            animation: slideUp 0.3s ease-out;
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .status-dot {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+
+        .status-running { background: #f59e0b; box-shadow: 0 0 8px #f59e0b; }
+        .status-stopped { background: #10b981; box-shadow: 0 0 8px #10b981; }
+        .status-error { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
+
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>SRE Chaos Control Plane</h2>
+    
+    <div class="control-group">
+        <label>1. Select Target Service:</label>
+        <select id="target">
+            <option value="payment">Payment-Gateway-API</option>
+            <option value="auth">Auth-Service-01</option>
+            <option value="db">Database-Cluster-Main</option>
+        </select>
+    </div>
+
+    <div class="control-group">
+        <label>2. Failure Mode:</label>
+        <select id="mode">
+            <option value="latency">Latency Injection (300ms)</option>
+            <option value="cpu">CPU Starvation (90%)</option>
+            <option value="regional">Regional Service Failure</option>
+        </select>
+    </div>
+
+    <div class="control-group">
+        <label>
+            3. Blast Radius:
+            <span class="value-display" id="radius-val">10%</span>
+        </label>
+        <input type="range" id="radius" min="1" max="100" value="10" oninput="document.getElementById('radius-val').innerText = this.value + '%'">
+    </div>
+
+    <div class="btn-container">
+        <button class="btn-run" onclick="startChaos()" id="runBtn">RUN EXPERIMENT</button>
+        <button class="btn-stop" onclick="stopChaos()" id="stopBtn">ABORT / ROLLBACK</button>
+    </div>
+
+    <div id="status-box">
+        <div style="display:flex; align-items:center;">
+            <span id="status-dot" class="status-dot"></span>
+            <strong>Status:</strong> &nbsp;<span id="status-text">Ready</span>
+        </div>
+    </div>
+</div>
+
+<script>
+    async function startChaos() {
+        const runBtn = document.getElementById('runBtn');
+        const statusBox = document.getElementById('status-box');
+        const statusText = document.getElementById('status-text');
+        const statusDot = document.getElementById('status-dot');
+        
+        runBtn.disabled = true;
+        runBtn.style.opacity = 0.5;
+        
+        statusBox.style.display = 'block';
+        statusDot.className = 'status-dot';
+        statusText.innerText = "Starting...";
+        statusText.style.color = "#94a3b8";
+        
+        try {
+            // Sending POST request to our Flask backend
+            const response = await fetch('/run-chaos', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' }
+            });
+            const data = await response.json();
+            
+            if (response.ok) {
+                statusText.innerText = "Chaos Injected! " + data.status;
+                statusText.style.color = "#f59e0b"; // orange
+                statusDot.className = 'status-dot status-running';
+            } else {
+                statusText.innerText = "Error: " + (data.error || "Failed");
+                statusText.style.color = "#ef4444";
+                statusDot.className = 'status-dot status-error';
+            }
+        } catch (err) {
+            statusText.innerText = "Network Error - Is the backend running?";
+            statusText.style.color = "#ef4444";
+            statusDot.className = 'status-dot status-error';
+        } finally {
+            runBtn.disabled = false;
+            runBtn.style.opacity = 1;
+        }
+    }
+
+    async function stopChaos() {
+        const stopBtn = document.getElementById('stopBtn');
+        const statusBox = document.getElementById('status-box');
+        const statusText = document.getElementById('status-text');
+        const statusDot = document.getElementById('status-dot');
+        
+        stopBtn.disabled = true;
+        stopBtn.style.opacity = 0.5;
+        
+        statusBox.style.display = 'block';
+        statusDot.className = 'status-dot';
+        statusText.innerText = "Rolling back...";
+        statusText.style.color = "#94a3b8";
+
+        try {
+            // Sending POST request to stop the process
+            const response = await fetch('/stop-chaos', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' }
+            });
+            const data = await response.json();
+            
+            if (response.ok) {
+                statusText.innerText = data.status;
+                statusText.style.color = "#10b981"; // green
+                statusDot.className = 'status-dot status-stopped';
+            } else {
+                statusText.innerText = "Shutdown Error!";
+                statusText.style.color = "#ef4444";
+                statusDot.className = 'status-dot status-error';
+            }
+        } catch (err) {
+            statusText.innerText = "Network Error - Is the backend running?";
+            statusText.style.color = "#ef4444";
+            statusDot.className = 'status-dot status-error';
+        } finally {
+            stopBtn.disabled = false;
+            stopBtn.style.opacity = 1;
+        }
+    }
+</script>
+
+</body>
+</html>
